@@ -17,4 +17,7 @@ After GitHub Pages is enabled, open <https://ervinmaxa.github.io/battle-crush/>.
 - F: enter or leave a vehicle
 - R: reload; 1–3: switch weapons
 
-The island also has supply caches, weapon pickups, vehicles, and a shrinking storm.
+The island also has supply caches, weapon pickups, vehicles, material gathering,
+and a shrinking storm. Search for the Volt SMG for rapid fire or the Comet
+Launcher for explosive splash damage; weapon pickups replace your active slot
+when all three slots are full.

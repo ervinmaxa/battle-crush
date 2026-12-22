@@ -22,6 +22,7 @@ let particles = [];
 let vehicles = [];
 let harvestables = [];
 let caches = [];
+let explosions = [];
 let camera = { x: 0, y: 0 };
 let zone;
 let eliminations = 0, elapsed = 0, stormStage = 0;
@@ -34,7 +35,9 @@ const WEAPONS = {
   rifle: { name: 'BURST RIFLE', mag: 30, reserve: 120, damage: 24, speed: 720, cooldown: .09, spread: .025, pellets: 1, reload: 1.25, color: '#b36cff' },
   shotgun: { name: 'COMBAT SHOTGUN', mag: 6, reserve: 30, damage: 12, speed: 620, cooldown: .65, spread: .13, pellets: 5, reload: 1.8, color: '#ff9d3d' },
   sniper: { name: 'HUNTER SNIPER', mag: 5, reserve: 20, damage: 62, speed: 1000, cooldown: 1.1, spread: .008, pellets: 1, reload: 2.2, color: '#55d9ff' },
-  pistol: { name: 'SIDEARM', mag: 12, reserve: 48, damage: 18, speed: 820, cooldown: .22, spread: .025, pellets: 1, reload: 1.1, color: '#ffe36a' }
+  pistol: { name: 'SIDEARM', mag: 12, reserve: 48, damage: 18, speed: 820, cooldown: .22, spread: .025, pellets: 1, reload: 1.1, color: '#ffe36a' },
+  smg: { name: 'VOLT SMG', mag: 32, reserve: 128, damage: 13, speed: 690, cooldown: .075, spread: .07, pellets: 1, reload: 1.35, color: '#60e1b4' },
+  launcher: { name: 'COMET LAUNCHER', mag: 1, reserve: 5, damage: 78, speed: 460, cooldown: .85, spread: .012, pellets: 1, reload: 2.1, color: '#ff725e', explosive: true, splash: 96 }
 };
 const names = ['PixelPilot','ShadowFox','TurboAce','NovaKnight','CloudRunner','BlueBolt','RiftWolf','FrostByte','CrimsonKing','WildCard','StormChaser','HyperNova','DustDevil','NightOwl','IronMantis','SkyBreaker','QuickScope','Ember','Glitch','FireStorm','Zenith','GhostMode','NeoX','BlastOff'];
 
@@ -81,6 +84,7 @@ function resetGame() {
   player = createPlayer();
   bots = [];
   bullets = [];
+  explosions = [];
   loot = [];
   walls = [];
   particles = [];
@@ -121,7 +125,7 @@ function resetGame() {
   for (let i = 0; i < 105; i++) {
     const roll = Math.random();
     let type = roll < .45 ? 'ammo' : roll < .72 ? 'shield' : roll < .88 ? 'med' : 'weapon';
-    const weaponTypes = ['shotgun','sniper','pistol'];
+    const weaponTypes = ['shotgun','sniper','pistol','smg','launcher'];
     const weaponType = weaponTypes[i % weaponTypes.length];
     loot.push({ x: random(100,WORLD-100), y: random(100,WORLD-100),
       type, weaponType,
@@ -338,7 +342,7 @@ function shoot(owner) {
       const a = owner.angle + spread;
       bullets.push({ x:owner.x+Math.cos(a)*24, y:owner.y+Math.sin(a)*24,
         vx:Math.cos(a)*stats.speed, vy:Math.sin(a)*stats.speed, life:stats.speed === 1000 ? 1.5 : 1.1,
-        owner, damage: stats.damage });
+        owner, damage: stats.damage, explosive: stats.explosive || false, splash: stats.splash || 0, color: stats.color });
     }
   } else {
     if (owner.fireCooldown > 0) return;
@@ -351,6 +355,17 @@ function shoot(owner) {
   const a = owner.angle;
   for(let i=0;i<3;i++) particles.push({x:owner.x+Math.cos(a)*26,y:owner.y+Math.sin(a)*26,
     vx:Math.cos(a)*random(100,180)+random(-20,20),vy:Math.sin(a)*random(100,180)+random(-20,20),life:.12,color:'#ffe69a'});
+}
+
+function detonate(bullet) {
+  const radius=bullet.splash;
+  explosions.push({x:bullet.x,y:bullet.y,radius,life:.32,color:bullet.color});
+  for(let i=0;i<18;i++)particles.push({x:bullet.x,y:bullet.y,vx:random(-180,180),vy:random(-180,180),life:random(.25,.65),color:i%2?'#ffb34e':'#ff675d'});
+  if(bullet.owner===player) {
+    for(const bot of bots)if(bot.alive&&distance(bot,bullet)<radius)damage(bot,bullet.damage*(1-distance(bot,bullet)/radius),player);
+  } else if(!player.aboard&&!player.dropping&&distance(player,bullet)<radius) {
+    damage(player,bullet.damage*(1-distance(player,bullet)/radius),bullet.owner);
+  }
 }
 
 function damage(target, amount, attacker) {
@@ -544,14 +559,23 @@ function update(dt) {
     }
     if (b.owner===player) {
       for(const bot of bots) if(bot.alive&&distance(b,bot)<bot.r+5) {
-        damage(bot,b.damage,b.owner); removed=true; break;
+        if(!b.explosive)damage(bot,b.damage,b.owner);
+        removed=true; break;
       }
     } else {
       if (!player.dropping && !player.aboard && b.owner?.alive!==false && distance(b,player)<player.r+5) {
-        damage(player,b.damage,b.owner); removed=true;
+        if(!b.explosive)damage(player,b.damage,b.owner);
+        removed=true;
       }
     }
-    if (b.life<=0||removed||b.x<0||b.y<0||b.x>WORLD||b.y>WORLD) bullets.splice(i,1);
+    const expired=b.life<=0||b.x<0||b.y<0||b.x>WORLD||b.y>WORLD;
+    if(b.explosive&&(removed||expired))detonate(b);
+    if (expired||removed) bullets.splice(i,1);
+  }
+
+  for(let i=explosions.length-1;i>=0;i--) {
+    explosions[i].life-=dt;
+    if(explosions[i].life<=0)explosions.splice(i,1);
   }
 
   for(let i=loot.length-1;i>=0;i--) {
@@ -564,9 +588,20 @@ function update(dt) {
       if(l.type==='med') player.health=Math.min(100,player.health+25);
       if(l.type==='weapon') {
         const existing = player.weapons.find(w => w.type === l.weaponType);
-        if (existing) existing.reserve = Math.min(240,existing.reserve+WEAPONS[l.weaponType].reserve);
-        else if (player.weapons.length < 3) player.weapons.push({ type:l.weaponType, ammo:WEAPONS[l.weaponType].mag, reserve:WEAPONS[l.weaponType].reserve });
-        switchWeapon(player.weapons.findIndex(w => w.type===l.weaponType));
+        if (existing) {
+          existing.reserve=Math.min(240,existing.reserve+(l.reserve??WEAPONS[l.weaponType].reserve));
+          switchWeapon(player.weapons.indexOf(existing));
+        } else {
+          const pickup={type:l.weaponType,ammo:l.ammo??WEAPONS[l.weaponType].mag,reserve:l.reserve??WEAPONS[l.weaponType].reserve};
+          if(player.weapons.length<3)player.weapons.push(pickup);
+          else {
+            const slot=player.activeWeapon, dropped=player.weapons[slot];
+            loot.push({x:player.x+Math.cos(player.angle+Math.PI/2)*58,y:player.y+Math.sin(player.angle+Math.PI/2)*58,
+              type:'weapon',weaponType:dropped.type,ammo:dropped.ammo,reserve:dropped.reserve,color:WEAPONS[dropped.type].color});
+            player.weapons[slot]=pickup;
+          }
+          switchWeapon(player.weapons.findIndex(w=>w.type===l.weaponType));
+        }
         addFeed(`Found ${WEAPONS[l.weaponType].name}`);
       }
       updateWeaponUI();
@@ -719,7 +754,14 @@ function draw() {
   for(const l of loot) {
     ctx.save();ctx.translate(l.x,l.y);ctx.rotate(elapsed*2);
     ctx.fillStyle=l.color;ctx.shadowColor=l.color;ctx.shadowBlur=12;
-    ctx.fillRect(-8,-8,16,16);ctx.restore();
+    if(l.type==='weapon') {
+      ctx.fillRect(-15,-4,25,8);ctx.fillRect(6,-2,9,4);
+      if(l.weaponType==='shotgun')ctx.fillRect(-12,4,7,9);
+      if(l.weaponType==='sniper')ctx.fillRect(8,-2,15,3);
+      if(l.weaponType==='smg')ctx.fillRect(-8,4,6,6);
+      if(l.weaponType==='launcher'){ctx.fillRect(-12,-7,26,14);ctx.fillStyle='#ffe36a';ctx.fillRect(12,-5,7,10);}
+    } else ctx.fillRect(-8,-8,16,16);
+    ctx.restore();
   }
 
   // Storm
@@ -745,8 +787,18 @@ function draw() {
   }
 
   // Bullets
-  ctx.fillStyle='#fff6b0';
-  for(const b of bullets){ctx.beginPath();ctx.arc(b.x,b.y,3,0,Math.PI*2);ctx.fill();}
+  for(const b of bullets){
+    ctx.fillStyle=b.color||'#fff6b0';ctx.shadowColor=b.color||'#fff6b0';ctx.shadowBlur=b.explosive?12:4;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.explosive?6:3,0,Math.PI*2);ctx.fill();
+  }
+  ctx.shadowBlur=0;
+  for(const boom of explosions) {
+    ctx.globalAlpha=Math.max(0,boom.life/.32);
+    const glow=ctx.createRadialGradient(boom.x,boom.y,5,boom.x,boom.y,boom.radius);
+    glow.addColorStop(0,'rgba(255,244,170,.95)');glow.addColorStop(.35,'rgba(255,130,61,.75)');glow.addColorStop(1,'rgba(255,65,56,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(boom.x,boom.y,boom.radius,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
 
   // Bots
   for(const bot of bots) if(bot.alive && !bot.aboard) drawCharacter(bot,'#e95f7d','#562a50');
