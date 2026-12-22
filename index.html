@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Battle Crush</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect rx=%2212%22 width=%2264%22 height=%2264%22 fill=%22%23116fc1%22/><text x=%2232%22 y=%2248%22 text-anchor=%22middle%22 font-size=%2248%22 font-family=%22Arial%22 font-weight=%22900%22 fill=%22white%22>B</text></svg>" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Battle Crush game"></canvas>
+
+    <div id="hud">
+      <div class="top-bar">
+        <div class="brand">
+          <div class="brand-mark">B</div>
+          <div>
+            <strong>BATTLE</strong>
+            <span>CRUSH</span>
+          </div>
+        </div>
+        <div class="storm-chip"><span id="stormText">STORM 1</span><b id="stormTimer">2:30</b></div>
+        <div class="status-chip"><span id="aliveCount">24</span><small>ALIVE</small></div>
+      </div>
+
+      <div class="vitals">
+        <div class="vital-row">
+          <span class="vital-icon shield-icon"></span>
+          <div class="bar"><div id="shieldBar" class="fill shield"></div></div>
+          <b id="shieldValue">50</b>
+        </div>
+        <div class="vital-row">
+          <span class="vital-icon health-icon">+</span>
+          <div class="bar"><div id="healthBar" class="fill health"></div></div>
+          <b id="healthValue">100</b>
+        </div>
+      </div>
+
+      <div class="weapon-panel">
+        <div class="weapon-name" id="weaponName">BURST RIFLE</div>
+        <div class="ammo"><strong id="ammoValue">30</strong><span id="reserveValue">120</span></div>
+      </div>
+
+      <div id="activityHud" class="activity-hud">
+        <strong>ISLAND SCAVENGER</strong>
+        <span id="objectiveProgress">Supply caches 0 / 3</span>
+        <span id="materialsValue">WOOD 0 · STONE 0</span>
+      </div>
+      <div class="kill-feed" id="killFeed"></div>
+      <div id="crosshair"></div>
+      <div id="zoneWarning">OUTSIDE THE STORM</div>
+      <div id="dropBanner">MARK ROBER BLIMP <b>DROP IN 5</b></div>
+      <button id="jumpButton" class="jump-button">JUMP NOW · SPACE</button>
+
+      <div class="desktop-hints">
+        <span><kbd>ARROWS</kbd> MOVE / GLIDE</span>
+        <span><kbd>SPACE</kbd> JUMP ANYTIME</span>
+        <span><kbd>CLICK</kbd> SHOOT</span>
+        <span><kbd>R</kbd> RELOAD</span>
+        <span><kbd>E</kbd> HARVEST</span>
+        <span><kbd>Q</kbd> WALL</span>
+        <span><kbd>V</kbd> RAMP</span>
+        <span><kbd>F</kbd> VEHICLE</span>
+        <span><kbd>1-3</kbd> WEAPONS</span>
+      </div>
+
+      <div id="mobileControls" class="mobile-controls">
+        <div id="movePad" class="move-pad"><div id="moveStick"></div></div>
+        <button id="harvestButton" class="action-button harvest-button">HARVEST</button>
+        <button id="buildButton" class="action-button build-button">BUILD</button>
+        <button id="shootButton" class="action-button shoot-button">FIRE</button>
+      </div>
+    </div>
+
+    <div id="menu" class="menu visible">
+      <div class="menu-card">
+        <div class="logo"><div class="logo-mark">B</div><div><strong>BATTLE</strong><span>CRUSH</span></div></div>
+        <p class="tagline">OUTLAST. OUTBUILD. OUTPLAY.</p>
+        <button id="playButton" class="play-button"><span>PLAY</span><small>SOLO</small></button>
+        <div class="menu-meta"><span>25 PLAYERS</span><b>•</b><span>JUMP WHEN YOU WANT</span></div>
+      </div>
+    </div>
+
+    <div id="result" class="result">
+      <div class="result-card">
+        <span id="resultKicker">MATCH OVER</span>
+        <h1 id="resultTitle">VICTORY ROYALE</h1>
+        <p id="resultStats">1 Elimination</p>
+        <button id="restartButton" class="play-button"><span>PLAY AGAIN</span></button>
+      </div>
+    </div>
+
+    <script src="game.js"></script>
+  </body>
+</html>
